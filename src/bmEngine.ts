@@ -54,7 +54,12 @@ export class BmEngine {
 
     initLocalDevice(id: string, name: string, deviceType: DeviceType, address: string, unreliablePort: number, reliablePort: number) {
         try {
-            this.engine.init_local_device(id, name, deviceType, address, unreliablePort, reliablePort);
+            this.engine.init_local_device({
+                deviceId: id,
+                deviceName: name,
+                deviceType,
+                address: { address, unreliablePort, reliablePort },
+            });
         } catch (e) {
             log.error("init_local_device WASM panic:", e);
             throw e;
