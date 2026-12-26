@@ -9,7 +9,6 @@ import init, {
     parse_control_scheme_xml,
     type ControlMode,
     type DeviceType,
-    type EndpointMode,
     type TouchState,
 } from './wasm/bronze_monkey';
 import type { BmArrival, BmOutgoing, BmProcessOutput, BmRegistryInfo, BmTouchEvent } from './types';
@@ -17,8 +16,11 @@ import { configureLibLogging, createLogger } from './utils/logger';
 
 const log = createLogger('BmEngine');
 
+type EngineConfig = Required<Parameters<BmEngine['configure']>[0]>;
+
 export class BmEngine {
     private wasmEngine: BmEngineWasm | null = null;
+    private config: EngineConfig | null = null;
     private initialized = false;
     private initPromise: Promise<void> | null = null;
 
@@ -37,7 +39,6 @@ export class BmEngine {
             // records land in the ring rather than being dropped.
             configureLibLogging();
             init_panic_hook();
-            this.wasmEngine = new BmEngineWasm();
             this.initialized = true;
             log.info('WASM engine initialized successfully');
         } catch (err) {
@@ -48,22 +49,32 @@ export class BmEngine {
     }
 
     private get engine(): BmEngineWasm {
-        if (!this.wasmEngine) throw new Error("Engine not initialized");
+        if (!this.wasmEngine) throw new Error("Engine not started");
         return this.wasmEngine;
     }
 
-    initLocalDevice(id: string, name: string, deviceType: DeviceType, address: string, unreliablePort: number, reliablePort: number) {
+    get started(): boolean {
+        return this.wasmEngine !== null;
+    }
+
+    /// The engine for this device, replacing any earlier one, and configured
+    /// with whatever it was last told. The device's type decides what it does.
+    start(id: string, name: string, deviceType: DeviceType, address: string, unreliablePort: number, reliablePort: number) {
+        if (!this.initialized) throw new Error("Engine not initialized");
+        const engine = new BmEngineWasm({
+            deviceId: id,
+            deviceName: name,
+            deviceType,
+            address: { address, unreliablePort, reliablePort },
+        });
         try {
-            this.engine.init_local_device({
-                deviceId: id,
-                deviceName: name,
-                deviceType,
-                address: { address, unreliablePort, reliablePort },
-            });
+            if (this.config) engine.configure(this.config);
         } catch (e) {
-            log.error("init_local_device WASM panic:", e);
+            engine.free();
             throw e;
         }
+        this.wasmEngine?.free();
+        this.wasmEngine = engine;
     }
 
     /// Everything the engine is told about itself. Pass the whole of it whenever
@@ -71,9 +82,10 @@ export class BmEngine {
     ///
     /// A controller that opens its own sessions needs a screen, since it asks a
     /// game for a scheme to fit it.
+    ///
+    /// Held until the engine starts, when it is told before anything else.
     configure(config: {
         server?: boolean;
-        endpoint?: EndpointMode;
         opensSessions?: boolean;
         gyroscope?: boolean;
         orientation?: boolean;
@@ -82,9 +94,8 @@ export class BmEngine {
         approvesRegistrations?: boolean;
         datagrams?: boolean;
     }) {
-        this.engine.configure({
+        const full: EngineConfig = {
             server: config.server ?? false,
-            endpoint: config.endpoint,
             opensSessions: config.opensSessions ?? true,
             gyroscope: config.gyroscope ?? false,
             orientation: config.orientation ?? false,
@@ -92,12 +103,14 @@ export class BmEngine {
             screenHeight: config.screenHeight ?? 0,
             approvesRegistrations: config.approvesRegistrations ?? true,
             datagrams: config.datagrams ?? false,
-        });
+        };
+        this.wasmEngine?.configure(full);
+        this.config = full;
     }
 
     /// Rejects messages longer than maxLen, or the library ceiling by default.
     createFramer(maxLen?: number): FramerWasm {
-        if (!this.wasmEngine) throw new Error("Engine not initialized");
+        if (!this.initialized) throw new Error("Engine not initialized");
         return new FramerWasm(maxLen);
     }
 

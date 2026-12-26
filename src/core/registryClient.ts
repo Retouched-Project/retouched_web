@@ -48,17 +48,17 @@ export class RegistryClient {
         const deviceName = DeviceInfo.getDeviceName();
         const deviceType = DeviceInfo.getDeviceType();
 
-        log.info(`Initializing local device: ${deviceId} on ${host}:${port}`);
+        log.info(`Starting the engine for ${deviceId} on ${host}:${port}`);
 
         try {
-            this.engine.initLocalDevice(deviceId, deviceName, deviceType, host, 0, port);
+            this.engine.start(deviceId, deviceName, deviceType, host, 0, port);
 
             this.engine.peerReachable('server', 'Registry', DeviceType.Server, host, 0, 8088);
 
             // The registry speaks first, so there is nothing to send here.
             await this.registerWithRegistry(deviceId, host, port, deviceName, deviceType);
         } catch (e) {
-            log.error('Local device initialization failed:', e);
+            log.error('The engine could not be started:', e);
         }
     }
 

@@ -2,7 +2,7 @@
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
 import type { BmEvent, BmControlConfig, BmRegistryInfo, BmTouchEvent } from './types';
-import { EndpointMode, TouchPhase, type ControlMode } from './wasm/bronze_monkey';
+import { TouchPhase, type ControlMode } from './wasm/bronze_monkey';
 import { ControlScheme } from './bmrender/proto/scheme';
 import { isAccelerometerEnabled, isTouchEnabled } from './bmrender/proto/schemeExtensions';
 import { assetManager } from './bmrender/assetManager';
@@ -227,7 +227,6 @@ export class GameClient {
     /// what is known and told again when the probe lands.
     private applySessionInputs(capabilities: number) {
         this.engine.configure({
-            endpoint: EndpointMode.Controller,
             gyroscope: (capabilities & 1) !== 0,
             orientation: (capabilities & 2) !== 0,
             screenWidth: window.innerWidth,
@@ -466,7 +465,9 @@ export class GameClient {
 
     private teardownServer() {
         try {
-            this.protocol.sendOutgoings(this.engine.peerGone('server'));
+            if (this.engine.started) {
+                this.protocol.sendOutgoings(this.engine.peerGone('server'));
+            }
         } catch (e) {
             log.warn('Could not retract the registry peer:', e);
         }
