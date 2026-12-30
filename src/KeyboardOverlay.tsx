@@ -8,6 +8,9 @@ interface Props {
     onKey: (key: string) => void;
 }
 
+const isHighHalf = (unit: number) => (unit & 0xfc00) === 0xd800;
+const isLowHalf = (unit: number) => (unit & 0xfc00) === 0xdc00;
+
 export const KeyboardOverlay: React.FC<Props> = ({ initialText, onKey }) => {
     const inputRef = useRef<HTMLInputElement>(null);
     const prev = useRef(initialText);
@@ -35,17 +38,20 @@ export const KeyboardOverlay: React.FC<Props> = ({ initialText, onKey }) => {
         const next = e.currentTarget.value;
         const p = prev.current;
 
-        // Diff against the previous value: longest common prefix and suffix,
-        // then the middle is what changed.
-        const max = Math.min(p.length, next.length);
-        let pre = 0;
-        while (pre < max && p[pre] === next[pre]) pre++;
+        // A change ends at the cursor, so only the text after it is untouched. Retouched untouched!
+        const after = next.length - (e.currentTarget.selectionEnd ?? next.length);
         let suf = 0;
         while (
-            suf < p.length - pre &&
-            suf < next.length - pre &&
+            suf < after &&
+            suf < p.length &&
             p[p.length - 1 - suf] === next[next.length - 1 - suf]
         ) suf++;
+        // Similar emoji share half their code units, and half an emoji is no text.
+        if (suf > 0 && isLowHalf(p.charCodeAt(p.length - suf))) suf--;
+        const max = Math.min(p.length, next.length) - suf;
+        let pre = 0;
+        while (pre < max && p[pre] === next[pre]) pre++;
+        if (pre > 0 && isHighHalf(p.charCodeAt(pre - 1))) pre--;
 
         const removed = p.length - pre - suf;
         const inserted = next.slice(pre, next.length - suf);
