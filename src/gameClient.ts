@@ -80,7 +80,7 @@ export class GameClient {
             onEvent: (ev) => this.handleEvent(ev),
             onDeadline: (at) => this.armEngineTimer(at),
         });
-        this.schemes = new SchemeService();
+        this.schemes = new SchemeService(this.engine);
         this.sensors = new SensorProcessor(this.engine, (a) => this.protocol.sendOutgoings(a));
         this.sensors.onStatusChange = (status) => this.updateState({ sensorStatus: status });
 
@@ -174,6 +174,7 @@ export class GameClient {
 
         const messages = this.protocol.handleIncomingData(label, stream);
         for (const message of messages) {
+            if (this.closed) return;
             // The handshaker answers the version exchange itself; anything it
             // passes on belongs to the engine.
             if (this.protocol.handleHandshake(label, message)) {
@@ -214,6 +215,7 @@ export class GameClient {
 
         await this.engine.init();
         if (this.closed) return;
+        this.engine.onCrash = () => this.close();
 
         this.protocol.resetFramer('registry');
         this.protocol.resetFramer('game');

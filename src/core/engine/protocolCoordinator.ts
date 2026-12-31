@@ -52,7 +52,8 @@ export class ProtocolCoordinator {
 
     /// Answers a version exchange, returning true when the message was one.
     handleHandshake(label: string, message: Uint8Array): boolean {
-        const outcome = this.handshakerFor(label).onMessage(message) as
+        const handshaker = this.handshakerFor(label);
+        const outcome = this.engine.guard(() => handshaker.onMessage(message)) as
             | { type: 'Passthrough' }
             | { type: 'Received'; check: VersionCheck; reply: Uint8Array | null };
         if (outcome.type !== 'Received') return false;
@@ -80,7 +81,7 @@ export class ProtocolCoordinator {
         const sniffer = this.gameSniffer;
         if (!sniffer.isWatching) return data;
 
-        const sniff = sniffer.feed(data) as
+        const sniff = this.engine.guard(() => sniffer.feed(data)) as
             | { type: 'Wait' }
             | { type: 'Answer' }
             | { type: 'Passthrough'; data: Uint8Array };
@@ -104,7 +105,7 @@ export class ProtocolCoordinator {
     handleIncomingData(label: string, data: Uint8Array): Uint8Array[] {
         const framer = label === 'game' || label === 'game-unreliable' ? this.gameFramer : this.registryFramer;
         try {
-            return framer.feed(data);
+            return this.engine.guard(() => framer.feed(data));
         } catch (e) {
             // The stream is out of step and the next boundary cannot be found.
             log.error(`${label} stream out of step:`, e);

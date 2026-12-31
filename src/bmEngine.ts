@@ -18,7 +18,14 @@ const log = createLogger('BmEngine');
 
 type EngineConfig = Required<Parameters<BmEngine['configure']>[0]>;
 
+/// What the library throws on purpose. Anything else is a crash, after which the
+/// object it happened in cannot be used again.
+const refused = (e: unknown) => e instanceof Error && e.name === 'BronzeMonkeyError';
+
 export class BmEngine {
+    /// Told once a crash has cost the engine.
+    onCrash: (() => void) | null = null;
+
     private wasmEngine: BmEngineWasm | null = null;
     private config: EngineConfig | null = null;
     private initialized = false;
@@ -51,6 +58,20 @@ export class BmEngine {
     private get engine(): BmEngineWasm {
         if (!this.wasmEngine) throw new Error("Engine not started");
         return this.wasmEngine;
+    }
+
+    /// Makes one call into the library, and gives the engine up if it crashes.
+    guard<T>(call: () => T): T {
+        try {
+            return call();
+        } catch (e) {
+            if (!refused(e)) {
+                log.error('The library crashed, giving the engine up:', e);
+                this.wasmEngine = null;
+                this.onCrash?.();
+            }
+            throw e;
+        }
     }
 
     get started(): boolean {
@@ -129,14 +150,15 @@ export class BmEngine {
     /// `arrival` is what the transport knows about where the bytes came from.
     /// A relayed transport knows nothing and passes nothing.
     processIncoming(data: Uint8Array, arrival?: BmArrival): BmProcessOutput {
-        return this.engine.process_incoming(data, arrival) as BmProcessOutput;
+        const engine = this.engine;
+        return this.guard(() => engine.process_incoming(data, arrival) as BmProcessOutput);
     }
 
-    /// Tells the engine what time it is, in whole milliseconds on any
-    /// monotonic clock. Anything due fires, and the output names the next
-    /// wanted moment.
+    /// Tells the engine what time it is, in milliseconds on any monotonic
+    /// clock. Anything due fires, and the output names the next wanted moment.
     handleTime(nowMs: number): BmProcessOutput {
-        return this.engine.handle_time(nowMs) as BmProcessOutput;
+        const engine = this.engine;
+        return this.guard(() => engine.handle_time(nowMs) as BmProcessOutput);
     }
 
     /// Throws when the command itself was wrong. A send to a peer that has
@@ -145,9 +167,8 @@ export class BmEngine {
     /// hold a paced command back until its turn; passing none never holds
     /// anything back.
     emit(command: unknown, nowMs?: number): BmProcessOutput {
-        // The clock crosses as a 64 bit integer, which is a bigint on this side.
-        const now = nowMs === undefined ? undefined : BigInt(Math.floor(nowMs));
-        return this.engine.emit(command, now) as BmProcessOutput;
+        const engine = this.engine;
+        return this.guard(() => engine.emit(command, nowMs) as BmProcessOutput);
     }
 
     registerButtonHandlers(handlers: string[]) {
