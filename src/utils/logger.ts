@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
-import { LogLevel as LibLevel, configure_logging, set_log_level, take_logs } from '../wasm/bronze_monkey';
+import { LogLevel as LibLevel, configure_logging, set_log_level, take_logs, type LogDrain } from '../wasm/bronze_monkey';
 import { LOG_LEVELS, logStore, type LogEntry, type LogLevel } from './logStore';
 
 const LEVEL_RANK: Record<LogLevel, number> = {
@@ -166,29 +166,16 @@ export function stopLibLogging() {
     drainTimer = null;
 }
 
-interface LibLogRecord {
-    seq: number | bigint;
-    level: LibLevel;
-    target: string;
-    message: string;
-}
-
-interface LibLogDrain {
-    records?: LibLogRecord[];
-    dropped?: number | bigint;
-}
-
 function drainLibLogs() {
-    let drain: LibLogDrain;
+    let drain: LogDrain;
     try {
-        drain = (take_logs() ?? {}) as LibLogDrain;
+        drain = take_logs();
     } catch (e) {
         native.warn('[bronze_monkey] Draining lib logs failed:', e);
         return;
     }
 
-    const records = drain.records ?? [];
-    const dropped = Number(drain.dropped ?? 0);
+    const { records, dropped } = drain;
     if (records.length === 0 && dropped === 0) return;
 
     const batch: LogEntry[] = [];

@@ -2,7 +2,7 @@
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
 import React, { useEffect, useMemo, useState } from 'react';
-import type { BmRegistryInfo } from '../types';
+import type { BMRegistryInfo } from '../wasm/bronze_monkey';
 import slotWifiUrl from '../assets/slotwifi.svg?url';
 import serverUrl from '../assets/server.svg?url';
 import hostUrl from '../assets/host.svg?url';
@@ -16,8 +16,8 @@ const log = createLogger('GamesTab');
 interface GamesTabProps {
     connected: boolean;
     connecting: boolean;
-    gameInfos: BmRegistryInfo[];
-    onJoinGame: (game: BmRegistryInfo) => void;
+    gameInfos: BMRegistryInfo[];
+    onJoinGame: (game: BMRegistryInfo) => void;
     error?: string;
     registryWaiting?: boolean;
     gamePort: number;

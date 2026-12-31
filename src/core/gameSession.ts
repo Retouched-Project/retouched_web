@@ -4,7 +4,7 @@
 import type { BmEngine } from '../bmEngine';
 import { DeviceInfo } from './deviceInfo';
 import { MetricsService } from '../utils/metricsService';
-import type { BmOutgoing, BmRegistryInfo } from '../types';
+import type { Outgoing, BMRegistryInfo } from '../wasm/bronze_monkey';
 import { createLogger } from '../utils/logger';
 
 const log = createLogger('GameSession');
@@ -15,7 +15,7 @@ export class GameSession {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     private onStateUpdate: (partial: any) => void;
 
-    private activeGame: BmRegistryInfo | null = null;
+    private activeGame: BMRegistryInfo | null = null;
     private isPaused = false;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,7 +25,7 @@ export class GameSession {
         this.onStateUpdate = onStateUpdate;
     }
 
-    joinGame(game: BmRegistryInfo) {
+    joinGame(game: BMRegistryInfo) {
         log.info('Joining game:', game.device.deviceName);
         this.activeGame = game;
         this.isPaused = false;
@@ -42,7 +42,7 @@ export class GameSession {
         MetricsService.send(MetricsService.SESSION_START, game.appId ?? '', this.identity.getDeviceId());
     }
 
-    disconnectGame(sendAction: (payload: BmOutgoing[]) => void, sendDisconnectSignal: (payload: Uint8Array) => void) {
+    disconnectGame(sendAction: (payload: Outgoing[]) => void, sendDisconnectSignal: (payload: Uint8Array) => void) {
         if (this.activeGame) {
             MetricsService.send(MetricsService.SESSION_END, this.activeGame.appId ?? '', this.identity.getDeviceId());
 
@@ -76,7 +76,7 @@ export class GameSession {
         });
     }
 
-    setPaused(paused: boolean, sendAction: (payload: BmOutgoing[]) => void) {
+    setPaused(paused: boolean, sendAction: (payload: Outgoing[]) => void) {
         if (!this.activeGame || this.isPaused === paused) return;
         this.isPaused = paused;
 
@@ -85,7 +85,7 @@ export class GameSession {
         sendAction(actions);
     }
 
-    sendMenuEvent(event: string, sendAction: (payload: BmOutgoing[]) => void) {
+    sendMenuEvent(event: string, sendAction: (payload: Outgoing[]) => void) {
         if (!this.activeGame) return;
         const targetId = this.activeGame.device.deviceId;
         const actions = this.engine.makeSimpleInvoke(targetId, 'menuEvent', null, event);
@@ -97,7 +97,7 @@ export class GameSession {
     adoptUdpEndpoint(udpPort: number) {
         const game = this.activeGame;
         if (!game || game.deviceAddress.unreliablePort === udpPort) return;
-        const updated: BmRegistryInfo = {
+        const updated: BMRegistryInfo = {
             ...game,
             deviceAddress: { ...game.deviceAddress, unreliablePort: udpPort },
         };

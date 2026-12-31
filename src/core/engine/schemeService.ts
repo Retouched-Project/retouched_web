@@ -19,9 +19,9 @@ export class SchemeService {
 
     offer(setId: string, blob: Uint8Array): { scheme: ControlScheme | null, initial: boolean } {
         const assembler = this.get();
-        const result = this.engine.guard(() => assembler.offer(setId, blob)) as { type: string, scheme?: Uint8Array, initial?: boolean };
-        if (result.type === 'Updated' && result.scheme) {
-            return { scheme: ControlScheme.decode(result.scheme), initial: result.initial ?? false };
+        const result = this.engine.guard(() => assembler.offer(setId, blob));
+        if (result.type === 'Updated') {
+            return { scheme: ControlScheme.decode(result.scheme), initial: result.initial };
         }
         return { scheme: null, initial: false };
     }

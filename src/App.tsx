@@ -7,7 +7,7 @@ import logo from './assets/retouched_logo_text.svg'
 import { bmEngine } from "./bmEngine";
 import { GameClient } from './gameClient';
 import { SensorProcessor } from './core/sensorProcessor';
-import type { BmRegistryInfo } from './types';
+import type { BMRegistryInfo } from './wasm/bronze_monkey';
 import { GameSessionView } from './GameSessionView';
 import { GamesTab } from './tabs/GamesTab';
 import { OptionsTab } from './tabs/OptionsTab';
@@ -32,9 +32,9 @@ function App() {
   const [showLogs, setShowLogs] = useState(false);
 
   const [connected, setConnected] = useState(false);
-  const [gameInfos, setGameInfos] = useState<BmRegistryInfo[]>([]);
+  const [gameInfos, setGameInfos] = useState<BMRegistryInfo[]>([]);
   const [registryWaiting, setRegistryWaiting] = useState(false);
-  const [activeGame, setActiveGame] = useState<BmRegistryInfo | null>(null);
+  const [activeGame, setActiveGame] = useState<BMRegistryInfo | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [gamePort, setGamePort] = useState<number>(0);
@@ -164,7 +164,7 @@ function App() {
   };
 
 
-  const handleJoinGame = async (game: BmRegistryInfo) => {
+  const handleJoinGame = async (game: BMRegistryInfo) => {
     if (joinLockRef.current) return;
     if (!gameClientRef.current) return;
     try {

@@ -3,7 +3,7 @@
 
 import type { BmEngine } from '../bmEngine';
 import { DeviceInfo } from './deviceInfo';
-import type { BmRegistryInfo } from '../types';
+import type { BMRegistryInfo } from '../wasm/bronze_monkey';
 import { DeviceType } from '../wasm/bronze_monkey';
 import { createLogger } from '../utils/logger';
 
@@ -69,7 +69,7 @@ export class RegistryClient {
 
         const appId = DeviceInfo.getAppId();
         const selfAddress = { address: host, unreliablePort: 0, reliablePort: port };
-        const selfInfo: BmRegistryInfo = {
+        const selfInfo: BMRegistryInfo = {
             slotId: 0,
             appId: appId,
             currentPlayers: 0,
@@ -106,13 +106,13 @@ export class RegistryClient {
     }
 
     // Full host-list snapshot (the server's onList reply to registry.list).
-    onHostsReceived(infos: BmRegistryInfo[]): void {
+    onHostsReceived(infos: BMRegistryInfo[]): void {
         this.onStateUpdate({ games: infos });
         this.onRegistrationResult();
     }
 
     // A single host appeared or had its info updated.
-    onHostUpsert(info: BmRegistryInfo, currentGames: BmRegistryInfo[]): void {
+    onHostUpsert(info: BMRegistryInfo, currentGames: BMRegistryInfo[]): void {
         const updatedGames = [...currentGames];
         const idx = updatedGames.findIndex(g => g.device.deviceId === info.device.deviceId);
         if (idx >= 0) updatedGames[idx] = info;
@@ -120,7 +120,7 @@ export class RegistryClient {
         this.onStateUpdate({ games: updatedGames });
     }
 
-    onHostDisconnected(info: BmRegistryInfo, currentGames: BmRegistryInfo[]): void {
+    onHostDisconnected(info: BMRegistryInfo, currentGames: BMRegistryInfo[]): void {
         const removeId = info.device.deviceId;
         const updatedGames = currentGames.filter(g => g.device.deviceId !== removeId);
         this.onStateUpdate({ games: updatedGames, disconnectedIds: [removeId] });

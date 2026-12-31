@@ -7,16 +7,20 @@ import init, {
     Sensor,
     init_panic_hook,
     parse_control_scheme_xml,
+    type Arrival,
+    type BMRegistryInfo,
+    type Command,
     type ControlMode,
     type DeviceType,
-    type TouchState,
+    type EngineConfig,
+    type Outgoing,
+    type ProcessOutput,
+    type Touch,
+    type TouchInput,
 } from './wasm/bronze_monkey';
-import type { BmArrival, BmOutgoing, BmProcessOutput, BmRegistryInfo, BmTouchEvent } from './types';
 import { configureLibLogging, createLogger } from './utils/logger';
 
 const log = createLogger('BmEngine');
-
-type EngineConfig = Required<Parameters<BmEngine['configure']>[0]>;
 
 /// What the library throws on purpose. Anything else is a crash, after which the
 /// object it happened in cannot be used again.
@@ -105,28 +109,9 @@ export class BmEngine {
     /// game for a scheme to fit it.
     ///
     /// Held until the engine starts, when it is told before anything else.
-    configure(config: {
-        server?: boolean;
-        opensSessions?: boolean;
-        gyroscope?: boolean;
-        orientation?: boolean;
-        screenWidth?: number;
-        screenHeight?: number;
-        approvesRegistrations?: boolean;
-        datagrams?: boolean;
-    }) {
-        const full: EngineConfig = {
-            server: config.server ?? false,
-            opensSessions: config.opensSessions ?? true,
-            gyroscope: config.gyroscope ?? false,
-            orientation: config.orientation ?? false,
-            screenWidth: config.screenWidth ?? 0,
-            screenHeight: config.screenHeight ?? 0,
-            approvesRegistrations: config.approvesRegistrations ?? true,
-            datagrams: config.datagrams ?? false,
-        };
-        this.wasmEngine?.configure(full);
-        this.config = full;
+    configure(config: EngineConfig) {
+        this.wasmEngine?.configure(config);
+        this.config = config;
     }
 
     /// Rejects messages longer than maxLen, or the library ceiling by default.
@@ -135,7 +120,7 @@ export class BmEngine {
         return new FramerWasm(maxLen);
     }
 
-    peerReachable(id: string, name: string, deviceType: DeviceType, address: string, unreliablePort: number, reliablePort: number): BmOutgoing[] {
+    peerReachable(id: string, name: string, deviceType: DeviceType, address: string, unreliablePort: number, reliablePort: number): Outgoing[] {
         return this.emit({
             type: 'PeerReachable',
             device: {
@@ -149,16 +134,16 @@ export class BmEngine {
 
     /// `arrival` is what the transport knows about where the bytes came from.
     /// A relayed transport knows nothing and passes nothing.
-    processIncoming(data: Uint8Array, arrival?: BmArrival): BmProcessOutput {
+    processIncoming(data: Uint8Array, arrival?: Arrival): ProcessOutput {
         const engine = this.engine;
-        return this.guard(() => engine.process_incoming(data, arrival) as BmProcessOutput);
+        return this.guard(() => engine.process_incoming(data, arrival));
     }
 
     /// Tells the engine what time it is, in milliseconds on any monotonic
     /// clock. Anything due fires, and the output names the next wanted moment.
-    handleTime(nowMs: number): BmProcessOutput {
+    handleTime(nowMs: number): ProcessOutput {
         const engine = this.engine;
-        return this.guard(() => engine.handle_time(nowMs) as BmProcessOutput);
+        return this.guard(() => engine.handle_time(nowMs));
     }
 
     /// Throws when the command itself was wrong. A send to a peer that has
@@ -166,9 +151,9 @@ export class BmEngine {
     /// `nowMs` is a reading of any monotonic clock. Passing one lets the engine
     /// hold a paced command back until its turn; passing none never holds
     /// anything back.
-    emit(command: unknown, nowMs?: number): BmProcessOutput {
+    emit(command: Command, nowMs?: number): ProcessOutput {
         const engine = this.engine;
-        return this.guard(() => engine.emit(command, nowMs) as BmProcessOutput);
+        return this.guard(() => engine.emit(command, nowMs));
     }
 
     registerButtonHandlers(handlers: string[]) {
@@ -179,29 +164,29 @@ export class BmEngine {
         this.engine.clear_button_handlers();
     }
 
-    makeRegistryRegister(targetId: string, info: BmRegistryInfo, domain: string): BmOutgoing[] {
+    makeRegistryRegister(targetId: string, info: BMRegistryInfo, domain: string): Outgoing[] {
         return this.emit({ type: 'Register', target: targetId, info, domain, returnMethod: null }).outgoings;
     }
 
     /// Releases what the engine held for a peer that is gone. Its outgoings are
     /// notices owed to anyone still watching, so they still have to be written.
-    peerGone(deviceId: string): BmOutgoing[] {
+    peerGone(deviceId: string): Outgoing[] {
         return this.emit({ type: 'PeerGone', deviceId }).outgoings;
     }
 
-    makeRegistryList(targetId: string): BmOutgoing[] {
+    makeRegistryList(targetId: string): Outgoing[] {
         return this.emit({ type: 'RequestHostList', target: targetId, returnMethod: null }).outgoings;
     }
 
-    makeDeviceConnectRequested(targetId: string, gameDeviceId: string): BmOutgoing[] {
+    makeDeviceConnectRequested(targetId: string, gameDeviceId: string): Outgoing[] {
         return this.emit({ type: 'ConnectToHost', target: targetId, hostId: gameDeviceId }).outgoings;
     }
 
-    makeSetControlMode(targetId: string, mode: ControlMode, text?: string): BmOutgoing[] {
+    makeSetControlMode(targetId: string, mode: ControlMode, text?: string): Outgoing[] {
         return this.emit({ type: 'SetControlMode', target: targetId, mode, text: text ?? null }).outgoings;
     }
 
-    makeEnableAccelerometer(targetId: string, enabled: boolean, interval?: number): BmOutgoing[] {
+    makeEnableAccelerometer(targetId: string, enabled: boolean, interval?: number): Outgoing[] {
         return this.emit({
             type: 'ConfigureSensor',
             target: targetId,
@@ -215,32 +200,32 @@ export class BmEngine {
     /// so a reading offered before its turn comes back with nothing to send.
     /// These return the whole output because `nextSendMs` is the point: hold on
     /// to it and skip the call until then.
-    makeAccel(targetId: string, x: number, y: number, z: number, nowMs: number): BmProcessOutput {
+    makeAccel(targetId: string, x: number, y: number, z: number, nowMs: number): ProcessOutput {
         return this.emit({ type: 'SendAccel', target: targetId, x, y, z }, nowMs);
     }
 
-    makeGyro(targetId: string, x: number, y: number, z: number, nowMs: number): BmProcessOutput {
+    makeGyro(targetId: string, x: number, y: number, z: number, nowMs: number): ProcessOutput {
         return this.emit({ type: 'SendGyro', target: targetId, x, y, z }, nowMs);
     }
 
-    makeOrientation(targetId: string, x: number, y: number, z: number, w: number, nowMs: number): BmProcessOutput {
+    makeOrientation(targetId: string, x: number, y: number, z: number, w: number, nowMs: number): ProcessOutput {
         return this.emit({ type: 'SendOrientation', target: targetId, x, y, z, w }, nowMs);
     }
 
-    makeButtonInvoke(targetId: string, handler: string, pressed: boolean): BmOutgoing[] {
+    makeButtonInvoke(targetId: string, handler: string, pressed: boolean): Outgoing[] {
         return this.emit({ type: 'SendButton', target: targetId, handler, pressed }).outgoings;
     }
 
-    makeDpadUpdate(targetId: string, x: number, y: number): BmOutgoing[] {
+    makeDpadUpdate(targetId: string, x: number, y: number): Outgoing[] {
         return this.emit({ type: 'SendDPad', target: targetId, x, y }).outgoings;
     }
 
     // The requesting device id is the engine's own, so it is no longer passed in.
-    makeRequestXml(targetId: string, width: number, height: number): BmOutgoing[] {
+    makeRequestXml(targetId: string, width: number, height: number): Outgoing[] {
         return this.emit({ type: 'RequestControlScheme', target: targetId, width, height }).outgoings;
     }
 
-    makeSetCapabilities(targetId: string, caps: number): BmOutgoing[] {
+    makeSetCapabilities(targetId: string, caps: number): Outgoing[] {
         return this.emit({
             type: 'SetCapabilities',
             target: targetId,
@@ -249,7 +234,7 @@ export class BmEngine {
         }).outgoings;
     }
 
-    makeOnControlSchemeParsed(targetId: string): BmOutgoing[] {
+    makeOnControlSchemeParsed(targetId: string): Outgoing[] {
         return this.emit({ type: 'ControlSchemeParsed', target: targetId }).outgoings;
     }
 
@@ -260,17 +245,17 @@ export class BmEngine {
     /// Reports what fingers did. The engine keeps the set they add up to and
     /// sends it at the game's cadence, so a batch offered before its turn comes
     /// back with nothing to send and `nextSendMs` naming the moment to retry.
-    makeTouchEvents(targetId: string, events: BmTouchEvent[], nowMs: number): BmProcessOutput {
-        return this.emit({ type: 'TouchEvent', target: targetId, events }, nowMs);
+    makeTouchInputs(targetId: string, inputs: TouchInput[], nowMs: number): ProcessOutput {
+        return this.emit({ type: 'TouchInput', target: targetId, inputs }, nowMs);
     }
 
     /// Sends a set the caller assembled itself, unbatched. For input that does
     /// not arrive as a pointer stream.
-    makeTouchSet(targetId: string, points: Array<{ id: number, x: number, y: number, screenWidth: number, screenHeight: number, state: TouchState }>): BmOutgoing[] {
-        return this.emit({ type: 'SendTouch', target: targetId, touches: points }).outgoings;
+    makeTouchSet(targetId: string, touches: Touch[]): Outgoing[] {
+        return this.emit({ type: 'SendTouch', target: targetId, touches }).outgoings;
     }
 
-    makeSimpleInvoke(targetId: string, method: string, returnVal?: string | null, param?: string | null): BmOutgoing[] {
+    makeSimpleInvoke(targetId: string, method: string, returnVal?: string | null, param?: string | null): Outgoing[] {
         return this.emit({
             type: 'Invoke',
             target: targetId,

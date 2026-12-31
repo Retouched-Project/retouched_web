@@ -9,10 +9,12 @@ import {
     VersionCheck,
     frame,
     policyResponse,
+    type Event as BmEvent,
     type FramerWasm,
+    type Outgoing,
+    type Via,
 } from '../../wasm/bronze_monkey';
 import { WebRtcTransport } from '../webRtcTransport';
-import type { BmEvent, BmOutgoing, BmVia } from '../../types';
 import { createLogger } from '../../utils/logger';
 
 const log = createLogger('ProtocolCoordinator');
@@ -53,9 +55,7 @@ export class ProtocolCoordinator {
     /// Answers a version exchange, returning true when the message was one.
     handleHandshake(label: string, message: Uint8Array): boolean {
         const handshaker = this.handshakerFor(label);
-        const outcome = this.engine.guard(() => handshaker.onMessage(message)) as
-            | { type: 'Passthrough' }
-            | { type: 'Received'; check: VersionCheck; reply: Uint8Array | null };
+        const outcome = this.engine.guard(() => handshaker.onMessage(message));
         if (outcome.type !== 'Received') return false;
 
         if (outcome.reply) {
@@ -131,7 +131,7 @@ export class ProtocolCoordinator {
     }
 
     /// The payload is ready to write, so this only has to pick a channel.
-    sendOutgoings(outgoings: BmOutgoing[]) {
+    sendOutgoings(outgoings: Outgoing[]) {
         for (const o of outgoings) {
             this.transport.send(this.channelFor(o.targetDeviceId, o.via), o.payload);
         }
@@ -139,7 +139,7 @@ export class ProtocolCoordinator {
 
     // The engine names an address for a datagram; a data channel already leads
     // to the peer, so only the kind of path matters here.
-    private channelFor(deviceId: string, via: BmVia): string {
+    private channelFor(deviceId: string, via: Via): string {
         if (via.type === 'Datagram') return 'game-unreliable';
         return this.gameDeviceId === deviceId ? 'game' : 'registry';
     }

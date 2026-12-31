@@ -2,7 +2,7 @@
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
 import type { BmEngine } from '../bmEngine';
-import type { BmOutgoing } from '../types';
+import type { Outgoing } from '../wasm/bronze_monkey';
 import { createLogger } from '../utils/logger';
 
 const log = createLogger('SensorProcessor');
@@ -11,7 +11,7 @@ export type SensorStatus = 'idle' | 'active' | 'permission_denied' | 'unavailabl
 
 export class SensorProcessor {
     private engine: BmEngine;
-    private processActions: (actions: BmOutgoing[]) => void;
+    private processActions: (actions: Outgoing[]) => void;
 
     private accelSensor: Sensor | null = null;
     private accelDeviceMotionHandler: ((e: DeviceMotionEvent) => void) | null = null;
@@ -35,7 +35,7 @@ export class SensorProcessor {
     private static permissionGranted: boolean | null = null;
     onStatusChange?: (status: SensorStatus) => void;
 
-    constructor(engine: BmEngine, processActions: (actions: BmOutgoing[]) => void) {
+    constructor(engine: BmEngine, processActions: (actions: Outgoing[]) => void) {
         this.engine = engine;
         this.processActions = processActions;
     }

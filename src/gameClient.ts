@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
-import type { BmEvent, BmControlConfig, BmRegistryInfo, BmTouchEvent } from './types';
-import { TouchPhase, type ControlMode } from './wasm/bronze_monkey';
+import {
+    TouchPhase,
+    type BMRegistryInfo,
+    type ChunkCompleteEvent,
+    type ControlConfigEvent,
+    type ControlMode,
+    type Event as BmEvent,
+    type TouchInput,
+} from './wasm/bronze_monkey';
 import { ControlScheme } from './bmrender/proto/scheme';
 import { isAccelerometerEnabled, isTouchEnabled } from './bmrender/proto/schemeExtensions';
 import { assetManager } from './bmrender/assetManager';
@@ -23,8 +30,8 @@ const TOUCH_PHASES = new Set<number>([TouchPhase.Began, TouchPhase.Moved, TouchP
 
 export interface GameClientState {
     connected: boolean;
-    games: BmRegistryInfo[];
-    activeGame: BmRegistryInfo | null;
+    games: BMRegistryInfo[];
+    activeGame: BMRegistryInfo | null;
     progress: number;
     scheme: ControlScheme | null;
     port: number;
@@ -49,7 +56,7 @@ export class GameClient {
 
     // Held until the engine says it would take them. Appending is all this
     // does: what the events mean is the engine's to work out.
-    private touchQueue: BmTouchEvent[] = [];
+    private touchQueue: TouchInput[] = [];
     private touchSendDueAt: number | null = null;
     private sensors: SensorProcessor;
     private protocol: ProtocolCoordinator;
@@ -288,7 +295,7 @@ export class GameClient {
         }
     }
 
-    async joinGame(game: BmRegistryInfo) {
+    async joinGame(game: BMRegistryInfo) {
         this.protocol.resetFramer('game');
         this.updateState({ progress: 0, scheme: null });
         this.protocol.setGameDeviceId(game.device.deviceId);
@@ -395,7 +402,7 @@ export class GameClient {
 
         const events = this.touchQueue;
         this.touchQueue = [];
-        const out = this.engine.makeTouchEvents(activeGame.device.deviceId, events, nowMs);
+        const out = this.engine.makeTouchInputs(activeGame.device.deviceId, events, nowMs);
         this.touchSendDueAt = out.nextSendMs ?? null;
         this.protocol.sendOutgoings(out.outgoings);
         this.armEngineTimer(out.nextTimeMs);
@@ -484,7 +491,7 @@ export class GameClient {
         this.transport.close();
     }
 
-    private handleControlConfig(cfg: BmControlConfig) {
+    private handleControlConfig(cfg: ControlConfigEvent) {
         const activeGame = this.session.getActiveGame();
         if (!activeGame) return;
 
@@ -523,7 +530,7 @@ export class GameClient {
         }
     }
 
-    private handleChunkComplete(ev: BmEvent & { type: 'ChunkComplete' }) {
+    private handleChunkComplete(ev: ChunkCompleteEvent) {
         const { scheme, initial } = this.schemes.offer(ev.setId, ev.blob);
         if (!scheme) return;
         this.engine.declareTouch(isTouchEnabled(scheme), Date.now());
