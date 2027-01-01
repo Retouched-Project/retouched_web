@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
-import { DeviceType, generate_device_id } from '../wasm/bronze_monkey';
+import { DeviceType, generateDeviceId } from '../wasm/bronze_monkey';
 
 export class DeviceInfo {
     private static deviceId: string | null = null;
@@ -14,7 +14,7 @@ export class DeviceInfo {
 
     static getDeviceId(): string {
         if (!this.deviceId) {
-            this.deviceId = generate_device_id();
+            this.deviceId = generateDeviceId();
         }
         return this.deviceId;
     }
@@ -36,7 +36,7 @@ export class DeviceInfo {
     static getDeviceType(): DeviceType {
         const ua = navigator.userAgent;
         if (/android/i.test(ua)) return DeviceType.Android;
-        if (/iphone|ipad|ipod/i.test(ua)) return DeviceType.IPhone;
+        if (/iphone|ipad|ipod/i.test(ua)) return DeviceType.Iphone;
         return DeviceType.Palm;
     }
 }

@@ -2,11 +2,11 @@
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
 import init, {
-    BmEngineWasm,
-    FramerWasm,
+    Engine,
+    Framer,
     Sensor,
-    init_panic_hook,
-    parse_control_scheme_xml,
+    initPanicHook,
+    parseControlSchemeXml,
     type Arrival,
     type BMRegistryInfo,
     type Command,
@@ -30,7 +30,7 @@ export class BmEngine {
     /// Told once a crash has cost the engine.
     onCrash: (() => void) | null = null;
 
-    private wasmEngine: BmEngineWasm | null = null;
+    private wasmEngine: Engine | null = null;
     private config: EngineConfig | null = null;
     private initialized = false;
     private initPromise: Promise<void> | null = null;
@@ -49,7 +49,7 @@ export class BmEngine {
             // Before anything else touches the engine, so its own startup
             // records land in the ring rather than being dropped.
             configureLibLogging();
-            init_panic_hook();
+            initPanicHook();
             this.initialized = true;
             log.info('WASM engine initialized successfully');
         } catch (err) {
@@ -59,7 +59,7 @@ export class BmEngine {
         }
     }
 
-    private get engine(): BmEngineWasm {
+    private get engine(): Engine {
         if (!this.wasmEngine) throw new Error("Engine not started");
         return this.wasmEngine;
     }
@@ -86,7 +86,7 @@ export class BmEngine {
     /// with whatever it was last told. The device's type decides what it does.
     start(id: string, name: string, deviceType: DeviceType, address: string, unreliablePort: number, reliablePort: number) {
         if (!this.initialized) throw new Error("Engine not initialized");
-        const engine = new BmEngineWasm({
+        const engine = new Engine({
             deviceId: id,
             deviceName: name,
             deviceType,
@@ -115,9 +115,9 @@ export class BmEngine {
     }
 
     /// Rejects messages longer than maxLen, or the library ceiling by default.
-    createFramer(maxLen?: number): FramerWasm {
+    createFramer(maxLen?: number): Framer {
         if (!this.initialized) throw new Error("Engine not initialized");
-        return new FramerWasm(maxLen);
+        return new Framer(maxLen);
     }
 
     peerReachable(id: string, name: string, deviceType: DeviceType, address: string, unreliablePort: number, reliablePort: number): Outgoing[] {
@@ -136,14 +136,14 @@ export class BmEngine {
     /// A relayed transport knows nothing and passes nothing.
     processIncoming(data: Uint8Array, arrival?: Arrival): ProcessOutput {
         const engine = this.engine;
-        return this.guard(() => engine.process_incoming(data, arrival));
+        return this.guard(() => engine.processIncoming(data, arrival));
     }
 
     /// Tells the engine what time it is, in milliseconds on any monotonic
     /// clock. Anything due fires, and the output names the next wanted moment.
     handleTime(nowMs: number): ProcessOutput {
         const engine = this.engine;
-        return this.guard(() => engine.handle_time(nowMs));
+        return this.guard(() => engine.handleTime(nowMs));
     }
 
     /// Throws when the command itself was wrong. A send to a peer that has
@@ -157,11 +157,11 @@ export class BmEngine {
     }
 
     registerButtonHandlers(handlers: string[]) {
-        this.engine.register_button_handlers(handlers);
+        this.engine.registerButtonHandlers(handlers);
     }
 
     clearButtonHandlers() {
-        this.engine.clear_button_handlers();
+        this.engine.clearButtonHandlers();
     }
 
     makeRegistryRegister(targetId: string, info: BMRegistryInfo, domain: string): Outgoing[] {
@@ -266,7 +266,7 @@ export class BmEngine {
     }
 
     parseControlSchemeXml(xml: string): Uint8Array {
-        return parse_control_scheme_xml(xml);
+        return parseControlSchemeXml(xml);
     }
 }
 

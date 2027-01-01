@@ -3,18 +3,18 @@
 
 import { ControlScheme } from '../../bmrender/proto/scheme';
 import type { BmEngine } from '../../bmEngine';
-import { SchemeAssemblerWasm } from '../../wasm/bronze_monkey';
+import { SchemeAssembler } from '../../wasm/bronze_monkey';
 
 export class SchemeService {
     private engine: BmEngine;
-    private assembler: SchemeAssemblerWasm | null = null;
+    private assembler: SchemeAssembler | null = null;
 
     constructor(engine: BmEngine) {
         this.engine = engine;
     }
 
-    private get(): SchemeAssemblerWasm {
-        return (this.assembler ??= new SchemeAssemblerWasm());
+    private get(): SchemeAssembler {
+        return (this.assembler ??= new SchemeAssembler());
     }
 
     offer(setId: string, blob: Uint8Array): { scheme: ControlScheme | null, initial: boolean } {

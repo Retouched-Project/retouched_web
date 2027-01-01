@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright(C) 2026 ddavef/KinteLiX retouched_web
 
-import { LogLevel as LibLevel, configure_logging, set_log_level, take_logs, type LogDrain } from '../wasm/bronze_monkey';
+import { LogLevel as LibLevel, configureLogging, setLogLevel as setLibLogLevel, takeLogs, type LogDrain } from '../wasm/bronze_monkey';
 import { LOG_LEVELS, logStore, type LogEntry, type LogLevel } from './logStore';
 
 const LEVEL_RANK: Record<LogLevel, number> = {
@@ -46,7 +46,7 @@ export function setLogLevel(level: LogLevel) {
     currentLevel = level;
     localStorage.setItem(STORAGE_KEY, level);
     try {
-        set_log_level(LibLevel[level]);
+        setLibLogLevel(LibLevel[level]);
     } catch {
         // The engine is not up yet; configureLibLogging applies the level on init.
     }
@@ -155,7 +155,7 @@ export function setupLogging() {
 // Installs the lib's log ring and starts draining it. Must run after the wasm
 // module is loaded, and early enough to catch what the engine logs on startup.
 export function configureLibLogging(capacity = LIB_RING_CAPACITY) {
-    configure_logging(LibLevel[currentLevel], capacity);
+    configureLogging(LibLevel[currentLevel], capacity);
     if (drainTimer !== null) return;
     drainTimer = window.setInterval(drainLibLogs, DRAIN_INTERVAL_MS);
 }
@@ -169,7 +169,7 @@ export function stopLibLogging() {
 function drainLibLogs() {
     let drain: LogDrain;
     try {
-        drain = take_logs();
+        drain = takeLogs();
     } catch (e) {
         native.warn('[bronze_monkey] Draining lib logs failed:', e);
         return;

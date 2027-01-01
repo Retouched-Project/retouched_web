@@ -3,14 +3,14 @@
 
 import type { BmEngine } from '../../bmEngine';
 import {
-    HandshakerWasm,
+    Handshaker,
     LinkRole,
-    PolicySnifferWasm,
+    PolicySniffer,
     VersionCheck,
     frame,
     policyResponse,
     type Event as BmEvent,
-    type FramerWasm,
+    type Framer,
     type Outgoing,
     type Via,
 } from '../../wasm/bronze_monkey';
@@ -30,26 +30,26 @@ export class ProtocolCoordinator {
     private handlers: ProtocolHandlers;
 
     // Created on first use: the wasm module is not loaded when this is built.
-    private registryFramerInst: FramerWasm | null = null;
-    private gameFramerInst: FramerWasm | null = null;
+    private registryFramerInst: Framer | null = null;
+    private gameFramerInst: Framer | null = null;
 
-    private get registryFramer(): FramerWasm {
+    private get registryFramer(): Framer {
         return (this.registryFramerInst ??= this.engine.createFramer());
     }
 
-    private get gameFramer(): FramerWasm {
+    private get gameFramer(): Framer {
         return (this.gameFramerInst ??= this.engine.createFramer());
     }
 
     // A controller waits for the other side and answers, on both links.
-    private registryHandshakerInst: HandshakerWasm | null = null;
-    private gameHandshakerInst: HandshakerWasm | null = null;
+    private registryHandshakerInst: Handshaker | null = null;
+    private gameHandshakerInst: Handshaker | null = null;
 
-    private handshakerFor(label: string): HandshakerWasm {
+    private handshakerFor(label: string): Handshaker {
         if (label === 'registry') {
-            return (this.registryHandshakerInst ??= new HandshakerWasm(LinkRole.Responder));
+            return (this.registryHandshakerInst ??= new Handshaker(LinkRole.Responder));
         }
-        return (this.gameHandshakerInst ??= new HandshakerWasm(LinkRole.Responder));
+        return (this.gameHandshakerInst ??= new Handshaker(LinkRole.Responder));
     }
 
     /// Answers a version exchange, returning true when the message was one.
@@ -67,10 +67,10 @@ export class ProtocolCoordinator {
         return true;
     }
 
-    private gameSnifferInst: PolicySnifferWasm | null = null;
+    private gameSnifferInst: PolicySniffer | null = null;
 
-    private get gameSniffer(): PolicySnifferWasm {
-        return (this.gameSnifferInst ??= new PolicySnifferWasm());
+    private get gameSniffer(): PolicySniffer {
+        return (this.gameSnifferInst ??= new PolicySniffer());
     }
 
     policyHungUp(): boolean {
