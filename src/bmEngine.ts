@@ -220,6 +220,10 @@ export class BmEngine {
         return this.emit({ type: 'SendDPad', target: targetId, x, y }).outgoings;
     }
 
+    makeSliderUpdate(targetId: string, sliderId: number, value: number, pressed: boolean): Outgoing[] {
+        return this.emit({ type: 'SendSlider', target: targetId, sliderId, value, pressed }).outgoings;
+    }
+
     // The requesting device id is the engine's own, so it is no longer passed in.
     makeRequestXml(targetId: string, width: number, height: number): Outgoing[] {
         return this.emit({ type: 'RequestControlScheme', target: targetId, width, height }).outgoings;

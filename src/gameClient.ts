@@ -352,6 +352,13 @@ export class GameClient {
         }
     }
 
+    sendSlider(sliderId: number, value: number, pressed: boolean) {
+        const activeGame = this.session.getActiveGame();
+        if (activeGame) {
+            this.protocol.sendOutgoings(this.engine.makeSliderUpdate(activeGame.device.deviceId, sliderId, value, pressed));
+        }
+    }
+
     // Reports one incremental text edit in KEYBOARD mode: the inserted substring,
     // an empty string for a deletion, or "\n" for enter.
     sendKeyString(key: string) {

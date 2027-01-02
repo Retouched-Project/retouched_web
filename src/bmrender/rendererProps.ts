@@ -9,6 +9,7 @@ export interface RendererProps {
     height: number;
     onButtonPress: (handler: string, pressed: boolean) => void;
     onDpadUpdate: (nx: number, ny: number) => void;
+    onSliderUpdate: (sliderId: number, value: number, pressed: boolean) => void;
     baseW: number;
     baseH: number;
     floatingDpadEnabled: boolean;

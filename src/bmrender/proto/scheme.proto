@@ -50,6 +50,12 @@ message DisplayObject {
 
   repeated ControlAsset assets = 20;
   string name = 21;
+
+  bool horizontal = 22; // a slider is vertical unless told otherwise
+  float handle_width = 23;
+  float handle_height = 24;
+  float value = 25; // 0 to 1, from the left or the top
+  int32 slider_id = 26;
 }
 
 message ControlAsset {

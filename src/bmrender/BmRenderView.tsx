@@ -123,6 +123,7 @@ export const BmRenderView: React.FC<Props> = ({ client, floatingDpadEnabled, sma
 
                         const newObjects = (scheme.displayObjects || []).map(obj => {
                             const newObj = { ...obj, assets: [...(obj.assets || [])] };
+                            newObj.handleWidth = obj.handleWidth * baseW / targetW;
 
                             if (!obj.left && obj.left !== 0) return newObj;
                             if (!obj.width) return newObj;
@@ -212,6 +213,10 @@ export const BmRenderView: React.FC<Props> = ({ client, floatingDpadEnabled, sma
         client.sendDpad(nx, ny);
     }, [client]);
 
+    const handleSliderUpdate = useCallback((sliderId: number, value: number, pressed: boolean) => {
+        client.sendSlider(sliderId, value, pressed);
+    }, [client]);
+
     const handleTouchEvent = useCallback((touch: { id: number, x: number, y: number, state: number }) => {
         if (!effectiveScheme) return;
 
@@ -272,6 +277,7 @@ export const BmRenderView: React.FC<Props> = ({ client, floatingDpadEnabled, sma
                 height={viewport.h}
                 onButtonPress={handleButtonPress}
                 onDpadUpdate={handleDpadUpdate}
+                onSliderUpdate={handleSliderUpdate}
                 baseW={designW}
                 baseH={designH}
                 floatingDpadEnabled={floatingDpadEnabled}

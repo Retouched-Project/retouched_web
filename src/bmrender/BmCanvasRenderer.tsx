@@ -7,6 +7,7 @@ import { ControlOrientation, SamplingMode, getRotation, getSamplingMode, hasAsse
 import { assetManager } from './assetManager';
 import { computeDpadState, computeDpadDrag } from './controls/dpadUtils';
 import { getBuiltInDpadFrame } from './controls/dpadSkin';
+import { SliderControl } from './controls/sliderControl';
 import type { RendererProps } from './rendererProps';
 
 interface DpadLiveState {
@@ -24,7 +25,7 @@ interface HitTarget {
 }
 
 export const BmCanvasRenderer: React.FC<RendererProps> = ({
-    scheme, width, height, onButtonPress, onDpadUpdate,
+    scheme, width, height, onButtonPress, onDpadUpdate, onSliderUpdate,
     baseW, baseH, floatingDpadEnabled, preserveDpadDragEnabled, forceRotate, widescreenStretched, onTouchEvent,
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -38,16 +39,19 @@ export const BmCanvasRenderer: React.FC<RendererProps> = ({
     const dpadStatesRef = useRef<Map<number, DpadLiveState>>(new Map());
     const dpadBoundsRef = useRef<Map<number, string>>(new Map());
     const lastDpadSentRef = useRef<Map<number, number>>(new Map());
+    const slidersRef = useRef<Map<number, SliderControl>>(new Map());
 
     const [dpadTick, setDpadTick] = useState(0);
 
     const onButtonPressRef = useRef(onButtonPress);
     const onDpadUpdateRef = useRef(onDpadUpdate);
+    const onSliderUpdateRef = useRef(onSliderUpdate);
     const floatingDpadRef = useRef(floatingDpadEnabled);
     const onTouchEventRef = useRef(onTouchEvent);
     useEffect(() => {
         onButtonPressRef.current = onButtonPress;
         onDpadUpdateRef.current = onDpadUpdate;
+        onSliderUpdateRef.current = onSliderUpdate;
         floatingDpadRef.current = floatingDpadEnabled;
         onTouchEventRef.current = onTouchEvent;
     });
@@ -103,6 +107,19 @@ export const BmCanvasRenderer: React.FC<RendererProps> = ({
             }
         }
 
+        const sliders = new Map<number, SliderControl>();
+        for (const obj of scheme.displayObjects || []) {
+            if (obj.type !== 'slider') continue;
+            const slider = slidersRef.current.get(obj.id)
+                ?? new SliderControl((...update) => onSliderUpdateRef.current(...update));
+            slider.bind(obj, bW, bH);
+            sliders.set(obj.id, slider);
+        }
+        for (const [id, slider] of slidersRef.current) {
+            if (!sliders.has(id)) slider.release();
+        }
+        slidersRef.current = sliders;
+
         const scale = rotated
             ? Math.min(width / bH, height / bW)
             : Math.min(width / bW, height / bH);
@@ -140,6 +157,8 @@ export const BmCanvasRenderer: React.FC<RendererProps> = ({
                 drawDpad(ctx, obj, px, py, pw, ph, dpadStatesRef.current.get(obj.id ?? 0));
             } else if (obj.type === 'text') {
                 drawText(ctx, obj, px, py, pw, ph, bH);
+            } else if (obj.type === 'slider') {
+                drawSlider(ctx, obj, sliders.get(obj.id));
             } else {
                 const isPressed = currentlyPressedObjsRef.current.has(obj);
                 const bmp = resolveBitmap(obj, isPressed ? 'down' : 'up') || resolveBitmap(obj, 'up');
@@ -288,7 +307,8 @@ export const BmCanvasRenderer: React.FC<RendererProps> = ({
                 dpadChanged = true;
             }
 
-            if (dpadChanged) setDpadTick(t => t + 1);
+            const slidersChanged = SliderControl.dispatch(slidersRef.current.values(), pointerPositions.current);
+            if (dpadChanged || slidersChanged) setDpadTick(t => t + 1);
         };
         recalculateHitsRef.current = recalculateHits;
 
@@ -383,6 +403,18 @@ function drawDpad(
     if (bmp) {
         ctx.imageSmoothingEnabled = getSamplingMode(obj) === SamplingMode.Bilinear;
         ctx.drawImage(bmp, x + (state?.dragOffset?.x ?? 0), y + (state?.dragOffset?.y ?? 0), w, h);
+    }
+}
+
+function drawSlider(ctx: CanvasRenderingContext2D, obj: DisplayObject, slider: SliderControl | undefined) {
+    if (!slider) return;
+    ctx.imageSmoothingEnabled = getSamplingMode(obj) === SamplingMode.Bilinear;
+    const held = slider.pressed ? resolveBitmap(obj, 'down') : undefined;
+    for (const [bmp, rect] of [
+        [resolveBitmap(obj, 'background'), slider.track],
+        [held ?? resolveBitmap(obj, 'up'), slider.handle],
+    ] as const) {
+        if (bmp) ctx.drawImage(bmp, rect.left, rect.top, rect.width, rect.height);
     }
 }
 
